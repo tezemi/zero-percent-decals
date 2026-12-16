@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace TezDecals.Tests
+namespace ZeroPercentDecals.Tests
 {
     public class DecalTests
     {

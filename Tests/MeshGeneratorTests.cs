@@ -1,8 +1,8 @@
 using UnityEngine;
-using TezDecals.Runtime;
+using ZeroPercentDecals.Runtime;
 using NUnit.Framework;
 
-namespace TezDecals.Tests
+namespace ZeroPercentDecals.Tests
 {
     // These suck but will be fine for now
     public class MeshGeneratorTests

@@ -1,5 +1,10 @@
 # Change Log:
 
+## 1.2.0
+- Changed project name to Zero Percent Decals.
+- Bug fix: Decals now generate properly on rotated objects.
+- Bug fix: Decals no longer share a mesh after their parent is duplicated. Decals that were already sharing a mesh will fix themselves when the scene is opened.
+
 ## 1.1.0
 - Added a dropdown for selecting the decal source.
 - Significantly improved performance of decals by making use of readonly mesh data and automatically excluding submeshes that don't intersect with the decal.

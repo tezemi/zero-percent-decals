@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace TezDecals.Runtime
+namespace ZeroPercentDecals.Runtime
 {
 	internal struct Triangle
 	{

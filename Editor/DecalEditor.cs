@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEditor;
-using TezDecals.Runtime;
+using ZeroPercentDecals.Runtime;
 
-namespace TezDecals.Editor 
+namespace ZeroPercentDecals.Editor 
 {
 	[CustomEditor(typeof(Decal))]
     internal class DecalEditor : UnityEditor.Editor 

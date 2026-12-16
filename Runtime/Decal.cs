@@ -5,7 +5,7 @@ using UnityEngine;
 using Unity.Collections;
 using UnityEngine.Rendering;
 
-namespace TezDecals.Runtime
+namespace ZeroPercentDecals.Runtime
 {
     [ExecuteInEditMode]
     [DisallowMultipleComponent]
@@ -34,8 +34,8 @@ namespace TezDecals.Runtime
 		private readonly List<Triangle> _triangles = new List<Triangle>();
 
 		#if UNITY_EDITOR
-		private static readonly List<Decal> _selectedDecals = new List<Decal>();
-		#endif		
+		private static readonly Dictionary<Mesh, Decal> _meshOwners = new Dictionary<Mesh, Decal>();
+		#endif
 
 		public MeshFilter MeshFilter
         { 
@@ -99,47 +99,6 @@ namespace TezDecals.Runtime
 			}
 		}
 
-		#if UNITY_EDITOR
-		static Decal()
-		{
-			// This prevents duplicated decals from using the same mesh
-			UnityEditor.Selection.selectionChanged += () =>
-			{
-				foreach (var decal in _selectedDecals)
-				{
-					if (decal == null)
-						continue;
-
-					foreach (var obj in UnityEditor.Selection.gameObjects)
-					{
-						if (obj == null)
-							continue;
-
-						if (obj.TryGetComponent<Decal>(out var otherDecal) &&
-						decal != otherDecal &&
-						decal.MeshFilter.sharedMesh == otherDecal.MeshFilter.sharedMesh)
-						{
-							otherDecal.MeshFilter.sharedMesh = null;
-						}
-					}
-				}
-
-				_selectedDecals.Clear();
-
-				foreach (var obj in UnityEditor.Selection.gameObjects)
-				{
-					if (obj == null)
-						continue;
-
-					if (obj.TryGetComponent<Decal>(out var decal))
-					{
-						_selectedDecals.Add(decal);
-					}
-				}
-			};
-		}
-		#endif
-
 		public virtual void OnValidate()
         {
             #if UNITY_EDITOR
@@ -193,6 +152,30 @@ namespace TezDecals.Runtime
 
 			MeshFilter = GetComponent<MeshFilter>();
 			MeshRenderer = GetComponent<MeshRenderer>();
+		}
+
+		protected virtual void OnEnable()
+		{
+			#if UNITY_EDITOR
+			if (Application.isPlaying || UnityEditor.BuildPipeline.isBuildingPlayer)
+				return;
+
+			var mesh = MeshFilter.sharedMesh;
+
+			if (mesh == null)
+				return;
+
+			// Duplicated decals (or ones with a duplicated parent) start out sharing a mesh, so give them their own
+			if (_meshOwners.TryGetValue(mesh, out var owner) && owner != null && owner != this)
+			{
+				var meshName = mesh.name;
+				mesh = Instantiate(mesh);
+				mesh.name = meshName;
+				MeshFilter.sharedMesh = mesh;
+			}
+
+			_meshOwners[mesh] = this;
+			#endif
 		}
 
 		protected virtual void Update()
@@ -289,6 +272,10 @@ namespace TezDecals.Runtime
 
 				MeshFilter.sharedMesh = _meshGenerator.GenerateMesh(MeshFilter.sharedMesh, GetSpriteUV(), Offset);
 				MeshRenderer.sharedMaterial = Material;
+
+				#if UNITY_EDITOR
+				_meshOwners[MeshFilter.sharedMesh] = this;
+				#endif
 
 				bool IsValid(GameObject other, Bounds b)
 				{
@@ -444,10 +431,8 @@ namespace TezDecals.Runtime
 			for (int j = 0; j < mesh.subMeshCount; j++)
 			{
 				SubMeshDescriptor subMeshDescriptor = mesh.GetSubMesh(j);
-				Bounds subMeshBounds = new Bounds(t.TransformPoint(subMeshDescriptor.bounds.center), t.TransformVector(subMeshDescriptor.bounds.size));
-				subMeshBounds.size = new Vector3(Mathf.Abs(subMeshBounds.size.x), Mathf.Abs(subMeshBounds.size.y), Mathf.Abs(subMeshBounds.size.z));
 				
-				if (!myBounds.Intersects(subMeshBounds))
+				if (!myBounds.Intersects(GetWorldBounds(subMeshDescriptor.bounds)))
 					continue;
 				
 				using NativeArray<ushort> triangles = new NativeArray<ushort>((int)mesh.GetIndexCount(j), Allocator.TempJob);
@@ -473,6 +458,20 @@ namespace TezDecals.Runtime
 					if (angle <= MaxAngle)
 						yield return transformedTriangle;
 				}
+			}
+
+			Bounds GetWorldBounds(Bounds localBounds)
+			{
+				var x = Abs(t.TransformVector(localBounds.size.x, 0f, 0f));
+				var y = Abs(t.TransformVector(0f, localBounds.size.y, 0f));
+				var z = Abs(t.TransformVector(0f, 0f, localBounds.size.z));
+
+				return new Bounds(t.TransformPoint(localBounds.center), x + y + z);
+			}
+
+			Vector3 Abs(Vector3 vector)
+			{
+				return new Vector3(Mathf.Abs(vector.x), Mathf.Abs(vector.y), Mathf.Abs(vector.z));
 			}
 
 			Triangle Transform(Triangle triangle, Matrix4x4 matrix)

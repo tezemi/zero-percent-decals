@@ -2,7 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace TezDecals.Runtime
+namespace ZeroPercentDecals.Runtime
 {
 	public class MeshGenerator
 	{

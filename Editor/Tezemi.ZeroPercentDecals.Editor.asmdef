@@ -1,8 +1,12 @@
 {
-    "name": "Tezemi.TezDecals.Runtime",
-    "rootNamespace": "TezDecals.Runtime",
-    "references": [],
-    "includePlatforms": [],
+    "name": "Tezemi.ZeroPercentDecals.Editor",
+    "rootNamespace": "ZeroPercentDecals.Editor",
+    "references": [
+        "GUID:5984e871705c45e40b0f9c763c85e60e"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
