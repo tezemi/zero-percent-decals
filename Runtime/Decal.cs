@@ -21,6 +21,7 @@ namespace ZeroPercentDecals.Runtime
         public LayerMask LayerMask = -1;
 		public Material Material;
         public Sprite Sprite;
+        [field: SerializeField, HideInInspector]
         public MeshCollider ColliderSource { get; private set; }
 		public const int MinMaxAngle = 0;
 		public const int MaxMaxAngle = 180;
@@ -165,6 +166,9 @@ namespace ZeroPercentDecals.Runtime
 			if (mesh == null)
 				return;
 
+			transform.hasChanged = false;
+			_oldScale = transform.localScale;
+
 			// Duplicated decals (or ones with a duplicated parent) start out sharing a mesh, so give them their own
 			if (_meshOwners.TryGetValue(mesh, out var owner) && owner != null && owner != this)
 			{
@@ -196,6 +200,22 @@ namespace ZeroPercentDecals.Runtime
 		}
 
 		public void Generate()
+		{
+			Generate(null);
+		}
+
+		public static void GenerateAll()
+		{
+			var sceneObjects = FindObjectsOfType<GameObject>();
+
+			foreach (var decal in FindObjectsOfType<Decal>())
+			{
+				decal.Generate(sceneObjects);
+				decal.SetDirty();
+			}
+		}
+
+		private void Generate(GameObject[] sceneObjects)
 		{
 			Transform t = transform;
 
@@ -229,35 +249,38 @@ namespace ZeroPercentDecals.Runtime
 			{
 				_triangles.Clear();
 				_meshGenerator.Clear();
+
+				var bounds = Bounds;
+
 				if (ColliderSource != null)
 				{
-					_triangles.AddRange(GetTriangles(ColliderSource.transform, ColliderSource.sharedMesh));
+					_triangles.AddRange(GetTriangles(ColliderSource.transform, ColliderSource.sharedMesh, bounds));
 				}
 				else
 				{
-					foreach (GameObject otherGameObject in FindObjectsOfType<GameObject>())
+					foreach (GameObject otherGameObject in sceneObjects ?? FindObjectsOfType<GameObject>())
 					{
-						if (otherGameObject == gameObject)
+						if (!IsValid(otherGameObject))
 							continue;
-						
+
 						if (Source.HasFlag(DecalSource.MeshRenderer) &&
 						    otherGameObject.TryGetComponent(out MeshRenderer meshRenderer) &&
 						    otherGameObject.TryGetComponent(out MeshFilter meshFilter) &&
-						    IsValid(otherGameObject, meshRenderer.bounds))
+						    bounds.Intersects(meshRenderer.bounds))
 						{
-							_triangles.AddRange(GetTriangles(otherGameObject.transform, meshFilter.sharedMesh));
+							_triangles.AddRange(GetTriangles(otherGameObject.transform, meshFilter.sharedMesh, bounds));
 						}
 						else if (Source.HasFlag(DecalSource.SkinnedMeshRenderer) &&
 					         otherGameObject.TryGetComponent(out SkinnedMeshRenderer skinnedMeshRenderer) &&
-					         IsValid(otherGameObject, skinnedMeshRenderer.bounds))
+					         bounds.Intersects(skinnedMeshRenderer.bounds))
 						{
-							_triangles.AddRange(GetTriangles(otherGameObject.transform, skinnedMeshRenderer.sharedMesh));
+							_triangles.AddRange(GetTriangles(otherGameObject.transform, skinnedMeshRenderer.sharedMesh, bounds));
 						}
 						else if (Source.HasFlag(DecalSource.MeshCollider) &&
 					         otherGameObject.TryGetComponent(out MeshCollider meshCollider) &&
-					         IsValid(otherGameObject, meshCollider.bounds))
+					         bounds.Intersects(meshCollider.bounds))
 						{
-							_triangles.AddRange(GetTriangles(otherGameObject.transform, meshCollider.sharedMesh));
+							_triangles.AddRange(GetTriangles(otherGameObject.transform, meshCollider.sharedMesh, bounds));
 						}
 					}
 				}
@@ -277,10 +300,9 @@ namespace ZeroPercentDecals.Runtime
 				_meshOwners[MeshFilter.sharedMesh] = this;
 				#endif
 
-				bool IsValid(GameObject other, Bounds b)
+				bool IsValid(GameObject other)
 				{
-					return Bounds.Intersects(b) &&
-				       (LayerMask & (1 << other.layer)) != 0 &&
+					return (LayerMask & (1 << other.layer)) != 0 &&
 				       (other.isStatic || !gameObject.isStatic) &&
 				       !other.TryGetComponent<Decal>(out _);
 				}
@@ -414,12 +436,11 @@ namespace ZeroPercentDecals.Runtime
 			return textureRect;
 		}
 
-		private IEnumerable<Triangle> GetTriangles(Transform t, Mesh mesh)
+		private IEnumerable<Triangle> GetTriangles(Transform t, Mesh mesh, Bounds bounds)
 		{
 			if (mesh == null || !mesh.isReadable)
 				yield break;
 
-			Bounds myBounds = Bounds;
 			Matrix4x4 meshFilterIntersectionMatrix = transform.worldToLocalMatrix * t.localToWorldMatrix;
 			
 			using Mesh.MeshDataArray meshDataArray = Mesh.AcquireReadOnlyMeshData(mesh);
@@ -432,7 +453,7 @@ namespace ZeroPercentDecals.Runtime
 			{
 				SubMeshDescriptor subMeshDescriptor = mesh.GetSubMesh(j);
 				
-				if (!myBounds.Intersects(GetWorldBounds(subMeshDescriptor.bounds)))
+				if (!bounds.Intersects(GetWorldBounds(subMeshDescriptor.bounds)))
 					continue;
 				
 				using NativeArray<ushort> triangles = new NativeArray<ushort>((int)mesh.GetIndexCount(j), Allocator.TempJob);
@@ -452,12 +473,24 @@ namespace ZeroPercentDecals.Runtime
 					Triangle triangle = new Triangle(v1, v2, v3);
 					Triangle transformedTriangle = Transform(triangle, meshFilterIntersectionMatrix);
 
+					if (IsOutsideDecal(transformedTriangle))
+						continue;
+
 					Vector3 normal = GetNormal(transformedTriangle);
 					float angle = Vector3.Angle(Vector3.back, normal);
 
 					if (angle <= MaxAngle)
 						yield return transformedTriangle;
 				}
+			}
+
+			bool IsOutsideDecal(Triangle triangle)
+			{
+				var min = Vector3.Min(Vector3.Min(triangle.Vector1, triangle.Vector2), triangle.Vector3);
+				var max = Vector3.Max(Vector3.Max(triangle.Vector1, triangle.Vector2), triangle.Vector3);
+
+				return min.x >= 0.5f || min.y >= 0.5f || min.z >= 0.5f ||
+				       max.x <= -0.5f || max.y <= -0.5f || max.z <= -0.5f;
 			}
 
 			Bounds GetWorldBounds(Bounds localBounds)

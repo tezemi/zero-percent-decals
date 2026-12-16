@@ -69,7 +69,7 @@ You may now select which sprite from the sheet you want to use. Move the decal i
 
 ![GIF](https://github.com/tezemi/zero-percent-decals/assets/59236027/604d7541-17d5-4d27-8752-60eefb3f3c6e)
 
-If a decal doesn't update, or you move the surface under it, you can click the "Generate" button to regenerate the decal without having to move it again. The decal will appear on any surface that is inside the bounding box.
+If a decal doesn't update, or you move the surface under it, you can click the "Generate" button to regenerate the decal without having to move it again. To regenerate every decal in the open scenes at once, use Tools -> Zero Percent Decals -> Regenerate All Decals. The decal will appear on any surface that is inside the bounding box.
 ## A Few Notes
 - Changing the decal's X or Y scale will increase or decrease its size.
 - Changing the decal's Z scale will increase the size of its bounding box.

@@ -87,6 +87,18 @@ namespace ZeroPercentDecals.Editor
             }
         }
 
+		[MenuItem("Tools/Zero Percent Decals/Regenerate All Decals")]
+		private static void RegenerateAllDecals()
+		{
+			Decal.GenerateAll();
+		}
+
+		[MenuItem("Tools/Zero Percent Decals/Regenerate All Decals", true)]
+		private static bool CanRegenerateAllDecals()
+		{
+			return !Application.isPlaying;
+		}
+
         private LayerMask LayerMaskField(string label, LayerMask mask)
 		{
 			var names = Enumerable.Range(0, 32).Select(i => LayerMask.LayerToName(i)).Reverse().SkipWhile(s => string.IsNullOrEmpty(s)).Reverse().ToArray();

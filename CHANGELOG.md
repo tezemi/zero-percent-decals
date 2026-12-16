@@ -1,5 +1,11 @@
 # Change Log:
 
+## 1.3.0
+- Decals that already have a mesh no longer regenerate every time a scene is opened, improving performance.
+- Made optimizations when generating decals in especially in scenes with lots of objects.
+- Added a menu item, Tools -> Zero Percent Decals -> Regenerate All Decals, and a `Decal.GenerateAll()` method. Use these to update decals after changing the surfaces under them if needed.
+- Bug fix: Decals created with a specific mesh collider now remember it after the scene is reloaded. Before this caused decals to always regenerate when using colliders.
+
 ## 1.2.0
 - Changed project name to Zero Percent Decals.
 - Bug fix: Decals now generate properly on rotated objects.
